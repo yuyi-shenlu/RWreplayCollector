@@ -47,6 +47,43 @@ powershell -ExecutionPolicy Bypass -File agent/build.ps1
 
 产物：`agent/dist/rw2-replay-agent.jar`。
 
+## 能采到什么
+
+每局采集产出三个文件（见上表），其中 `snapshots.ndjson` 是主体，一行一条 JSON 消息，主要包含：
+
+| 消息 `type` | 内容 |
+|---|---|
+| `map` | 地图信息：瓦片尺寸（`tilesW/tilesH`、`tileW/tileH`）、资源点坐标列表 `resources`、瓦片地图 `rows` + `legend`（land / water / bridge / ...） |
+| `pedia` | 单位资料库：每种单位/建筑的 `name / display / price / tech / hp`、攻击属性 `atk`、占地 `fp`、是否建筑 `building`、是否建造者 `builder`、可造列表 `builds` |
+| `snapshot` | 核心快照，回放中大约每 0.5 秒（15 tick）一条，字段见下 |
+| `unit_kill` | 击杀事件：击杀/被杀双方队伍与玩家、单位 id 与类型、伤害 `damage`、是否暴击 `critical` |
+| `aiControl` | AI 托管面板状态（仅当快照 agent 开启时才有） |
+
+一条 `snapshot` 里能拿到：
+
+- **时间 / 视角**：`tick`、`timeMs`、`matchId`、`playerIndex`（当前是哪个玩家的视角）
+- **自己经济**：`team.funds`（资金）、`income`（收入）、`expense`（支出）、`ai`
+- **全部队伍**：`teams[]`——每个队伍的 `id / self / enemy / name / ai / defeated / wipedOut`
+- **单位列表**：`own` 己方、`enemy` 敌方、`allies` 盟友。每个单位：`id`、`t`（类型，如 `extractor` / `landFactory` / `c_tank`）、`x / y` 坐标、`dir` 朝向、`hp / maxHp`、`bld` 是否建筑、`q / queue / prog`（生产队列与进度）、`act` 当前行为（`idle`、`move@(x,y)`、`attackMove@(x,y)`、`attack→目标类型#id`、`repair→建筑#id`、`build@(x,y)`）、敌方单位的 `team`
+- **视野 / 迷雾**：`fog`（九宫格 `NW/N/NE/W/C/E/SW/S/SE` 视野系数）、`fogGrid`（整张地图逐格可见性，游程编码）
+- **其他**：`ghosts`（记忆中已消失的敌人残影）、`delegated` / `groups`（多人 / AI 委派分组）
+
+因为快照是“以某个玩家为视角”的，同一个回放换个 `--team-id` 就是另一个玩家的视角（`own` / `enemy` 互换、迷雾不同），同一局可以采出双视角数据。
+
+一条精简后的 `snapshot` 长这样：
+
+```json
+{"type":"snapshot","tick":6705,"timeMs":22574,"playerIndex":0,
+ "team":{"id":0,"funds":50741,"income":35,"expense":0,"ai":true},
+ "teams":[{"id":0,"self":true,"enemy":false,"ai":true,"defeated":false,"wipedOut":false}],
+ "own":[{"id":3,"t":"commandCenter","x":1150,"y":710,"dir":-90.0,"hp":4000,"maxHp":4000,"bld":true,"q":0,"act":"idle"}],
+ "enemy":[{"id":1,"t":"airFactory","x":1910,"y":590,"hp":1000,"maxHp":1000,"bld":true,"q":1,
+           "queue":[{"t":"110","n":1,"prog":0.54}],"team":2,"act":"idle"}],
+ "fog":{"NW":0.0,"N":0.0,"C":0.0,"S":0.0,"SE":0.0}}
+```
+
+> 说明：`snapshot` 的具体字段由快照 agent（如 `rw-agent.jar`）生成并推送，不同版本可能有增删；本仓库负责载入回放、切视角，并把收到的所有消息原样写入 `snapshots.ndjson`。
+
 ## 快速开始（单局）
 
 1. 先把两个 jar 放进游戏目录的 `agents/`（`rw-agent.jar` 与 `rw2-replay-agent.jar`）。
