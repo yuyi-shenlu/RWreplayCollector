@@ -1,0 +1,31 @@
+# build artifacts
+agent/classes/
+agent/dist/
+agent/sources.txt
+*.class
+*.jar
+
+# game / capture data (never commit)
+game/
+replays/
+out/
+*.replay
+*.ndjson
+*.log
+
+# secrets & local config
+root.env
+*.key
+*.pem
+.env
+
+# python
+__pycache__/
+*.pyc
+.venv/
+
+# editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
